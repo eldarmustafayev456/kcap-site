@@ -22,6 +22,11 @@ if(enquiry){
  const parameters=new URLSearchParams(location.search);
  if(parameters.get('topic')==='project')enquiry.elements.topic.value='project';
  let project=parameters.get('project')||'';
+ // Preserve old project-specific links while routing known projects to the single canonical interest form.
+ if(project && enquiry.dataset.projectRoutes){
+  const routes=JSON.parse(enquiry.dataset.projectRoutes);
+  if(Object.hasOwn(routes,project)){location.replace(routes[project]);}
+ }
 
  enquiry.elements.project_id.value=project;if(project){enquiry.elements.topic.value='project';enquiry.elements.message.value=project+' — ';}
  if(enquiry.dataset.endpoint){

@@ -198,3 +198,21 @@ html,body{background:#FFFFFF}
 #kcap .catalogue-list .project-title h3{overflow-wrap:anywhere;hyphens:auto;min-width:0}
 
 #kcap .spam-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}#kcap .consent{display:flex;align-items:flex-start;gap:10px;margin:24px 0;font-size:14px;line-height:1.6}#kcap .consent input{width:18px;min-width:18px;height:18px;margin-top:4px}#kcap .consent .text-link{display:inline}
+
+
+/* KCAP intake v0.1: scoped; legacy contact form is untouched. */
+#kcap .intake-section{border-top:1px solid var(--line);scroll-margin-top:20px}
+#kcap .intake-section>p{margin-top:12px;max-width:760px}
+#kcap .intake-form{max-width:790px;margin-top:22px}
+#kcap .intake-form fieldset{border:1px solid var(--line);border-radius:6px;padding:20px;margin:22px 0;min-width:0}
+#kcap .intake-form legend{padding:0 8px;font-weight:600;font-size:15px}
+#kcap .intake-form label{min-width:0}
+#kcap .intake-form .consent{margin:14px 0;align-items:flex-start}
+#kcap .intake-form .consent input{width:18px;min-width:18px;height:18px;min-height:18px;padding:0;margin:4px 0 0}
+#kcap .intake-project{padding:16px;border-left:3px solid var(--teal);background:var(--bg-mist);overflow-wrap:anywhere}
+#kcap .intake-preview{padding:12px 16px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+#kcap .intake-form button:disabled{opacity:.6;cursor:not-allowed}
+#kcap .intake-status{overflow-wrap:anywhere;min-height:30px}
+#kcap .intake-status[data-state=error]{color:#9b3128}
+#kcap .intake-status[data-state=accepted]{color:#16654a;font-weight:600}
+@container(max-width:700px){#kcap .intake-form fieldset{padding:14px}#kcap .intake-form .form-grid{grid-template-columns:minmax(0,1fr)}#kcap .intake-form .action{max-width:100%;white-space:normal}}

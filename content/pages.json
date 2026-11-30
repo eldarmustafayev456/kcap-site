@@ -925,4 +925,10 @@
     "ko": "데모 버전",
     "ru": "Демо-версия"
   }
+,
+  "expressInterest": {"en":"Express interest","ko":"프로젝트 관심 등록","ru":"Выразить интерес"},
+  "showroom": {"en":"Showroom","ko":"쇼룸","ru":"Showroom"},
+  "businessLanding": {"en":"Business Landing","ko":"비즈니스 랜딩","ru":"Business Landing"},
+  "showroomIntro": {"en":"Introduce a Korean company's product, technology or service for review by KCAP before possible publication.","ko":"한국 기업의 제품, 기술 또는 서비스를 소개해 주세요. KCAP의 검토를 거쳐 공개 여부가 결정됩니다.","ru":"Представьте товар, технологию или услугу корейской компании для проверки KCAP перед возможной публикацией."},
+  "businessLandingIntro": {"en":"Tell KCAP what local business support you need in Central Asia, whether as a member or for a one-off service.","ko":"중앙아시아에서 필요한 현지 비즈니스 지원을 알려주세요. 회원 가입 또는 일회성 서비스 문의가 가능합니다.","ru":"Сообщите KCAP, какая локальная поддержка в Центральной Азии вам нужна: членство или разовая услуга."}
 }

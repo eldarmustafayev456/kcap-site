@@ -2,6 +2,7 @@
 import os,json,html,shutil,hashlib,re
 from pathlib import Path
 from urllib.parse import quote
+from intake_forms import render_intake
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT/'dist'
 LANGS=('en','ko','ru')
@@ -56,11 +57,15 @@ def catalogue(l):
  filters+=select('sector',[('all',t('allSectors',l))]+[(s['key'],s['title'][l]) for s in SECTORS if s['key'] in {p['sector'] for p in PROJECTS}])
  filters+=select('stage',[('all',t('allStages',l))]+[(k,t(k,l)) for k in sorted({p['stage'] for p in PROJECTS})])
  return intro('projects',l,'catalogueCopy')+section('<form class="filters" id="filters" role="search">'+filters+'</form><div class="results" id="results" aria-live="polite" data-label="'+e(t('entries',l))+'">'+e(t('entries',l))+': '+str(len(PROJECTS))+'</div><p class="no-results" id="empty" hidden>'+e(t('empty',l))+'</p><div class="project-list catalogue-list" id="catalogue">'+''.join(projectcard(p,l) for p in PROJECTS)+'</div>'+note('sourceNote',l))
+def intake(l,kind,project=None):
+ enabled=CONFIG.get('intake_delivery_connected') is True and CONFIG.get('legal_texts_provided') is True
+ return render_intake(l,kind,project=project,categories=SECTORS,endpoint=CONFIG.get('intake_endpoint','') if enabled else '',policy_version=CONFIG.get('intake_privacy_version','') if enabled else '',privacy_url=url(l,'privacy'),contact_url=url(l,'contact'))
+
 def detail(p,l):
  facts=[('projectID',p['id']),('country',t(p['country'],l)),('location',p['location'][l]),('sector',t(p['sector'],l)),('stage',t(p['stage'],l))]
  if p.get('updated_at'):facts.append(('updated',p['updated_at']))
  facts.append(('reviewed',p['reviewed_at']))
- return section(link('backProjects',l,'projects')+'<div class="eyebrow">'+e(t(p['sector'],l))+' · '+e(t(p['country'],l))+'</div><h1>'+e(p['title'][l])+'</h1><p>'+e(p['description'][l])+'</p>','page-intro')+section('<div class="detail-grid"><article><h2>'+e(t('parameters',l))+'</h2><p>'+e(p['parameters'][l])+'</p><h2>'+e(t('cooperationFormat',l))+'</h2><p>'+e(p['participation'][l])+'</p>'+(f'<p>{e(p["stage_note"][l])}</p>' if p.get('stage_note') else '')+'</article><aside><dl class="facts">'+''.join(f'<div><dt>{e(t(k,l))}</dt><dd>{e(v)}</dd></div>' for k,v in facts)+'</dl>'+a(t('requestInfo',l),url(l,'contact')+'?project='+quote(p['id']),'action')+'</aside></div>'+note('infoCopy',l))
+ return section(link('backProjects',l,'projects')+'<div class="eyebrow">'+e(t(p['sector'],l))+' · '+e(t(p['country'],l))+'</div><h1>'+e(p['title'][l])+'</h1><p>'+e(p['description'][l])+'</p>','page-intro')+section('<div class="detail-grid"><article><h2>'+e(t('parameters',l))+'</h2><p>'+e(p['parameters'][l])+'</p><h2>'+e(t('cooperationFormat',l))+'</h2><p>'+e(p['participation'][l])+'</p>'+(f'<p>{e(p["stage_note"][l])}</p>' if p.get('stage_note') else '')+'</article><aside><dl class="facts">'+''.join(f'<div><dt>{e(t(k,l))}</dt><dd>{e(v)}</dd></div>' for k,v in facts)+'</dl>'+a(t('expressInterest',l),'#project-interest','action')+'</aside></div>'+note('infoCopy',l))+intake(l,'project_interest',p)
 
 def article(n,l):
  photo=f'<figure id="article-photo"><img id="article-photo-img" width="960" height="1280" src="{img("uzbekistan-korea-forum-2026.jpg")}" alt="{e(n["caption"][l])}"><figcaption id="article-photo-caption">{e(n["caption"][l])}</figcaption></figure>' if n.get('image_asset') else ''
@@ -88,6 +93,7 @@ def official_details(l,legal=False):
 
 def contact(l):
  direct=CONFIG.get('form_delivery_connected',False)
+ project_routes=e(json.dumps({p['id']:url(l,'projects/'+p['slug'])+'#project-interest' for p in PROJECTS},ensure_ascii=False))
  labels={'en':('Prepare an email','This opens your email app. The message is sent only after you send it there.'),'ko':('이메일 작성','이메일 앱이 열립니다. 앱에서 전송을 완료해야 문의가 전달됩니다.'),'ru':('Подготовить письмо','Откроется ваша почтовая программа. Письмо отправляется только после отправки в ней.')}
  if direct:labels={
  'en':('Send enquiry','Your enquiry is sent directly to KCAP by email.'),
@@ -95,8 +101,10 @@ def contact(l):
  'ru':('Отправить обращение','Обращение направляется напрямую на электронную почту KCAP.')}
  def field(k,typ='text'):return '<label><span>'+e(t(k,l))+'</span><input name="'+k+'" type="'+typ+'" required maxlength="200" autocomplete="'+({'name':'name','organisation':'organization','email':'email'}[k])+'"></label>'
  contact_intro=intro('contact',l,'contactCopy','contactSubtitle' if l in COPY.get('contactSubtitle',{}) else None)
- return contact_intro+section('<div class="contact-layout"><aside><div class="official-contacts"><div><label>'+e(t('general',l))+'</label><a href="mailto:info@koreacentralasia.com">info@koreacentralasia.com</a></div><div><label>'+e(t('projectInterest',l))+'</label><a href="mailto:project@koreacentralasia.com">project@koreacentralasia.com</a></div></div><p>'+e(t('contactAside',l))+'</p>'+official_details(l)+note('noSensitive',l)+'</aside><form id="enquiry" data-language="'+l+'"'+(' data-endpoint="https://forms.koreacentralasia.com/enquiry.php" data-consent-version="2026-11-02-v1"' if direct else '')+'><input name="project_id" type="hidden"><div class="form-grid">'+field('name')+field('organisation')+field('email','email')+'<label class="full">'+e(t('interest',l))+'<select name="topic"><option value="general">'+e(t('general',l))+'</option><option value="project">'+e(t('projectInterest',l))+'</option></select></label><label class="full">'+e(t('message',l))+'<textarea name="message" required maxlength="5000"></textarea></label></div>'+direct_form_notice(l,direct)+'<div class="form-footer"><button class="action" type="submit">'+e(labels[l][0])+' ↗</button></div><p class="note">'+e(labels[l][1])+'</p><div class="form-status" id="form-status" role="status"></div></form></div>')
+ return contact_intro+section('<div class="contact-layout"><aside><div class="official-contacts"><div><label>'+e(t('general',l))+'</label><a href="mailto:info@koreacentralasia.com">info@koreacentralasia.com</a></div><div><label>'+e(t('projectInterest',l))+'</label><a href="mailto:project@koreacentralasia.com">project@koreacentralasia.com</a></div></div><p>'+e(t('contactAside',l))+'</p>'+official_details(l)+note('noSensitive',l)+'</aside><form id="enquiry" data-language="'+l+'" data-project-routes="'+project_routes+'"'+(' data-endpoint="https://forms.koreacentralasia.com/enquiry.php" data-consent-version="2026-11-02-v1"' if direct else '')+'><input name="project_id" type="hidden"><div class="form-grid">'+field('name')+field('organisation')+field('email','email')+'<label class="full">'+e(t('interest',l))+'<select name="topic"><option value="general">'+e(t('general',l))+'</option><option value="project">'+e(t('projectInterest',l))+'</option></select></label><label class="full">'+e(t('message',l))+'<textarea name="message" required maxlength="5000"></textarea></label></div>'+direct_form_notice(l,direct)+'<div class="form-footer"><button class="action" type="submit">'+e(labels[l][0])+' ↗</button></div><p class="note">'+e(labels[l][1])+'</p><div class="form-status" id="form-status" role="status"></div></form></div>')
 def info(l,key):
+ if key=='showroom':return intro('showroom',l,'showroomIntro')+intake(l,'showroom_offer')
+ if key=='business-landing':return intro('businessLanding',l,'businessLandingIntro')+intake(l,'business_landing')
  if key=='about':return intro('about',l,'aboutCopy')+section('<div class="audience-grid">'+''.join('<article><h2>'+e(t(k,l))+'</h2><p>'+e(t(k+'Copy',l))+'</p></article>' for k in ('businessPlatform','projectConsulting','advisory'))+'</div>')+section('<h2>'+e(t('regionalApproach',l))+'</h2><p class="spaced">'+e(t('geographyCopy',l))+'</p>')
  if key=='cooperation':
   audiences=section('<div class="audience-grid">'+''.join('<article><h2>'+e(t(k,l))+'</h2><p class="spaced">'+e(t(k+'Copy',l))+'</p>'+a(t(action,l),url(l,'contact')+'?topic='+('project' if k=='forSponsors' else 'general'),'action')+'</article>' for k,action in [('forKorea','companyInterest'),('forSponsors','submitProject')])+'</div>')
@@ -110,7 +118,7 @@ def info(l,key):
  if key=='legal-notice':return intro('legalNotice',l)+section(official_details(l,True)+'<p>'+a(COMPANY['general_email'],'mailto:'+COMPANY['general_email'])+'</p>')
  raise ValueError(key)
 def render(l,path,body,title,description,kind=''):
- nav='<nav aria-label="'+e({'en':'Main navigation','ko':'주 메뉴','ru':'Основная навигация'}[l])+'">'+''.join(f'<a {"aria-current=page" if path==p or path.startswith(p+"/") and p else ""} href="{url(l,p)}">{e(t(k,l))}</a>' for k,p in [('home',''),('about','about'),('projects','projects'),('cooperation','cooperation'),('news','news'),('contact','contact')])+'</nav>'
+ nav='<nav aria-label="'+e({'en':'Main navigation','ko':'주 메뉴','ru':'Основная навигация'}[l])+'">'+''.join(f'<a {"aria-current=page" if path==p or path.startswith(p+"/") and p else ""} href="{url(l,p)}">{e(t(k,l))}</a>' for k,p in [('home',''),('about','about'),('projects','projects'),('showroom','showroom'),('businessLanding','business-landing'),('cooperation','cooperation'),('news','news'),('contact','contact')])+'</nav>'
  langs='<div class="languages">'+''.join(f'<a hreflang="{x}" lang="{x}" {"aria-current=page" if x==l else ""} href="{url(x,path)}">{label}</a>' for x,label in [('en','EN'),('ko','한국어'),('ru','RU')])+'</div>'
  header=f'<header><a class="brand" href="{url(l)}"><img src="{img("KCAP_horizontal_color.svg")}" alt="KCAP — Business Gateway Platform" width="210" height="45"></a>{nav}{langs}</header>'
  footer=f'<footer><a href="{url(l)}"><img src="{img("KCAP_horizontal_white.svg")}" alt="KCAP — Business Gateway Platform" width="150" height="32"></a><div class="footer-links">{link("privacy",l,"privacy","")}{link("legalNotice",l,"legal-notice","")}<span>KCAP Co., Ltd. · 867-87-03191</span></div></footer>'
@@ -124,7 +132,7 @@ def render(l,path,body,title,description,kind=''):
    label='KCAP' if index==0 else labels[min(index-1,len(labels)-1)]
   else:
    index=heading_index+1
-   label=t('projects' if kind=='detail' else 'news' if kind=='article' else 'legalNotice' if path=='legal-notice' else path,l)
+   label=t('projects' if kind=='detail' else 'news' if kind=='article' else 'legalNotice' if path=='legal-notice' else 'businessLanding' if path=='business-landing' else path,l)
   heading_index+=1
   return match.group(0)+f'<span class="section-label" aria-hidden="true">{index:02} · {e(label)}</span>'
  if not path:body=re.sub(r'<h2(?:\s[^>]*)?>',label_heading,body)
@@ -136,7 +144,8 @@ def render(l,path,body,title,description,kind=''):
  social_image=ORIGIN+BASE+'/assets/kcap-social.png'
  seo+=f'<meta property="og:title" content="{e(title)} — KCAP"><meta property="og:description" content="{e(description[:180])}"><meta property="og:type" content="website"><meta property="og:url" content="{e(ORIGIN+url(l,path))}"><meta property="og:image" content="{e(social_image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="KCAP — Business Gateway Platform"><meta property="og:locale" content="{locale}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)} — KCAP"><meta name="twitter:description" content="{e(description[:180])}"><meta name="twitter:image" content="{e(social_image)}">'
  seo+=''.join(f'<meta property="og:locale:alternate" content="{v}">' for k,v in {'en':'en_US','ko':'ko_KR','ru':'ru_RU'}.items() if k!=l)
- htmlpage=f'<!doctype html><html lang="{l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)} — KCAP</title><meta name="description" content="{e(description[:180])}">{seo}<link rel="icon" href="{img("KCAP_symbol_color.svg")}" type="image/svg+xml"><link rel="stylesheet" href="{img("site.css")}">{('<script src="'+img('direct-enquiry.js')+'" defer></script>') if CONFIG.get('form_delivery_connected') else ''}<script src="{img("app.js")}" defer></script></head><body><div id="kcap"><a class="skip" href="#main">{e({"en":"Skip to content","ko":"본문으로 이동","ru":"К содержанию"}[l])}</a><div class="viewport"><div class="site {"lang-ko" if l=="ko" else ""}" data-page="{kind or path or "home"}">{header}<main id="main">{body}</main>{band}{footer}</div></div></div></body></html>'
+ intake_script='<script src="'+img('intake.js')+'" defer></script>' if 'data-intake=' in body else ''
+ htmlpage=f'<!doctype html><html lang="{l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)} — KCAP</title><meta name="description" content="{e(description[:180])}">{seo}<link rel="icon" href="{img("KCAP_symbol_color.svg")}" type="image/svg+xml"><link rel="stylesheet" href="{img("site.css")}">{('<script src="'+img('direct-enquiry.js')+'" defer></script>') if CONFIG.get('form_delivery_connected') else ''}<script src="{img("app.js")}" defer></script>{intake_script}</head><body><div id="kcap"><a class="skip" href="#main">{e({"en":"Skip to content","ko":"본문으로 이동","ru":"К содержанию"}[l])}</a><div class="viewport"><div class="site {"lang-ko" if l=="ko" else ""}" data-page="{kind or path or "home"}">{header}<main id="main">{body}</main>{band}{footer}</div></div></div></body></html>'
  file=OUT/l/path/'index.html';file.parent.mkdir(parents=True,exist_ok=True);file.write_text(htmlpage)
  return url(l,path)
 def build():
@@ -148,7 +157,7 @@ def build():
  routes=[]
  for l in LANGS:
   routes.append(render(l,'',homepage(l),'Korea Central Asia Platform',t('heroCopy',l)))
-  for key in ('about','cooperation','directions','news','privacy','legal-notice'):routes.append(render(l,key,info(l,key),t('legalNotice' if key=='legal-notice' else key,l),t('heroCopy',l)))
+  for key in ('about','cooperation','directions','news','privacy','legal-notice','showroom','business-landing'):routes.append(render(l,key,info(l,key),t('legalNotice' if key=='legal-notice' else 'businessLanding' if key=='business-landing' else key,l),t('heroCopy',l)))
   routes.append(render(l,'projects',catalogue(l),t('projects',l),t('catalogueCopy',l)))
   routes.append(render(l,'contact',contact(l),t('contact',l),t('contactCopy',l)))
   for p in PROJECTS:routes.append(render(l,'projects/'+p['slug'],detail(p,l),p['title'][l],p['description'][l],'detail'))

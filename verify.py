@@ -32,6 +32,6 @@ for f in dist.glob('*/**/index.html'):
   if not target.exists():errors.append(str(f)+': missing '+href)
  for n in ['Illustrative entry','Demonstration template','Предложенная редакция','Демонстрационная запись']:
   if n in f.read_text():errors.append(str(f)+': review placeholder '+n)
-assert count==3*(9+len(projects)+len(news)),count
+assert count==3*(11+len(projects)+len(news)),count
 assert not errors,'\n'.join(errors[:30])
 print(f'PASS: {count} language pages; {len(projects)} projects; {len(news)} news; unique IDs; internal links and assets.')

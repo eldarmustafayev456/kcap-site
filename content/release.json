@@ -8,5 +8,8 @@
   "approval_basis": "User authorisation to publish confirmed company and contact details and remove demo label, 2026-11-02",
   "demo": false,
   "company_details_confirmed": true,
-  "contact_details_confirmed": true
+  "contact_details_confirmed": true,
+  "intake_delivery_connected": false,
+  "intake_endpoint": "",
+  "intake_privacy_version": ""
 }
