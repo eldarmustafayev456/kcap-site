@@ -1,0 +1,10 @@
+# KCAP website product presentation v0.2 — preview
+Scope approved 2026-12-04: Showroom catalogue first, supplier intake second; Business Landing six service areas and two formats; Projects and intake contract v0.1 unchanged.
+- The four catalogue records are illustrative preview-only examples (no companies, contacts, live links, specifications or guarantees). Original line diagrams are placeholders, not photos of real products. Production build excludes all sample cards and routes; until approved real content is available, the production catalogue has an empty state.
+- Showroom uses the same sector classification as the offer form; search, type and category filters; detail page for each demo; supplier CTA leads to the single existing form.
+- Business Landing describes Market Intelligence, Market Research, Business Matchmaking, Business Missions & Meetings, Market Entry Support and Local Business & Project Support. Membership and Individual Services are separate; no pricing, package contents or payment, and no guaranteed results.
+- EN/KO/RU. No live submission. Preview only; no main merge or deployment.
+## Local preview
+From updated feature/kcap-intake-forms-v0.1, run python build.py, python verify.py, then python -m http.server 8765 --bind 127.0.0.1 --directory dist. Alternatively download and extract the preview ZIP artifact from the branch workflow, then serve its extracted site root via the same local server command (adjust directory). The server must be restarted or its document root refreshed if necessary. Browser links: /en/showroom/, /en/business-landing/, /en/projects/.
+## Checks
+Branch workflow builds and verifies the PUBLIC_RELEASE=1 output first (no sample records), then rebuilds the preview and runs Chromium tests at 1280px and 390px, EN/KO/RU, including original v0.1 forms and the new catalogue and service sections. The final artifact is the preview, not the production build.

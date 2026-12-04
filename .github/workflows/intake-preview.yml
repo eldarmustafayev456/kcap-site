@@ -14,9 +14,12 @@ jobs:
           python-version: '3.12'
       - name: Build and verify isolated preview
         run: |
+          PUBLIC_RELEASE=1 python build.py
+          PUBLIC_RELEASE=1 python verify.py
           python build.py
           python verify.py
           node --check assets/intake.js
+          node --check assets/showroom.js
       - name: Browser test dependencies
         run: |
           python -m pip install playwright
@@ -25,5 +28,5 @@ jobs:
         run: python tests/intake_preview.py
       - uses: actions/upload-artifact@v4
         with:
-          name: kcap-intake-preview-v0.1
+          name: kcap-site-preview-v0.2
           path: dist

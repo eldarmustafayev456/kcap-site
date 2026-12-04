@@ -1,4 +1,5 @@
-import json
+import json,os
+from product_pages import DEMOS
 from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import urlparse,unquote
@@ -32,6 +33,17 @@ for f in dist.glob('*/**/index.html'):
   if not target.exists():errors.append(str(f)+': missing '+href)
  for n in ['Illustrative entry','Demonstration template','Предложенная редакция','Демонстрационная запись']:
   if n in f.read_text():errors.append(str(f)+': review placeholder '+n)
-assert count==3*(11+len(projects)+len(news)),count
+public=os.environ.get('PUBLIC_RELEASE')=='1'
+assert count==3*(11+len(projects)+len(news)+(0 if public else len(DEMOS))),count
+for lang in ('en','ko','ru'):
+ showroom=(dist/lang/'showroom'/'index.html').read_text()
+ if public:
+  assert 'data-demo-listing' not in showroom and 'data-demo-notice' not in showroom and 'data-catalogue-empty' in showroom
+  assert all(not (dist/lang/'showroom'/d['slug']).exists() for d in DEMOS)
+ else:
+  assert showroom.count('data-demo-listing')==len(DEMOS) and 'data-demo-notice' in showroom
+  assert all((dist/lang/'showroom'/d['slug']/'index.html').exists() for d in DEMOS)
+ landing=(dist/lang/'business-landing'/'index.html').read_text()
+ assert landing.count('data-landing-service')==6 and landing.count('data-landing-format')==2
 assert not errors,'\n'.join(errors[:30])
 print(f'PASS: {count} language pages; {len(projects)} projects; {len(news)} news; unique IDs; internal links and assets.')
