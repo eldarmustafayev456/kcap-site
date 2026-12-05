@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace KcapWebsiteMail;
 require_once __DIR__.'/branded-mail.php';
+require_once __DIR__.'/mime-archive.php';
 
 function acknowledgementRecipient(string $email): bool {
     if (!filter_var($email,FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/',$email)) return false;
@@ -47,7 +48,7 @@ function dispatchAcknowledgements(\PDO $db,string $directory,array $config,?call
             $count->execute([$email,$row['seq'],time()-600]);$recent=(int)$count->fetchColumn();$count->execute([$email,$row['seq'],time()-86400]);$daily=(int)$count->fetchColumn();
             if ($recent>=3 || $daily>=10) {$db->prepare("UPDATE acknowledgements SET mail_state='suppressed',last_error='recipient_rate_limit' WHERE request_seq=?")->execute([$row['seq']]);continue;}
             $db->prepare("UPDATE acknowledgements SET mail_state='dispatching',attempts=attempts+1 WHERE request_seq=?")->execute([$row['seq']]);
-            try {$ok=$transport?$transport(...$args):mail(...$args);}
+            try {$args=archiveAcknowledgement($directory,$row['request_id'],$args);$ok=$transport?$transport(...$args):mail(...$args);}
             catch(\Throwable $e) {$db->prepare("UPDATE acknowledgements SET mail_state='review',last_error='transport_exception' WHERE request_seq=?")->execute([$row['seq']]);continue;}
             if ($ok===true) {$db->prepare("UPDATE acknowledgements SET mail_state='submitted',submitted_at=?,last_error=NULL WHERE request_seq=?")->execute([gmdate('c'),$row['seq']]);$submitted++;}
             else $db->prepare("UPDATE acknowledgements SET mail_state=?,retry_at=?,last_error='transport_refused' WHERE request_seq=?")->execute([$row['ack_attempts']>=4?'review':'pending',time()+60,$row['seq']]);
@@ -57,3 +58,4 @@ function dispatchAcknowledgements(\PDO $db,string $directory,array $config,?call
         return $result;
     } finally {flock($lock,LOCK_UN);fclose($lock);}
 }
+

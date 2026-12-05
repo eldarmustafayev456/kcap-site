@@ -1,0 +1,18 @@
+{
+  "enabled": false,
+  "state_directory": "/home/kheshinv/kcap-form-private/operations-v1/state",
+  "intake_database": "/home/kheshinv/kcap-form-private/website-mail-v1/requests.sqlite",
+  "maildir": "/home/kheshinv/mail/koreacentralasia.com/project",
+  "token_path": "/home/kheshinv/kcap-form-private/pilot-v01/notion-token.txt",
+  "companies_source": "42833ca5-542e-811a-a375-000b142bf398",
+  "requests_source": "42833ca5-542e-818f-bc28-000b2c0ea08e",
+  "new_requests_from_seq": 8,
+  "bootstrap_request_ids": ["KCAP-R-2026-1000007"],
+  "test_request_ids": ["KCAP-R-2026-1000007"],
+  "history_from": "2026-12-05T15:08:00+00:00",
+  "ordinary_ack_enabled": false,
+  "ordinary_ack_from": null,
+  "ordinary_ack_body": "",
+  "notion_file_max_bytes": 5000000,
+  "max_raw_bytes": 25000000
+}
