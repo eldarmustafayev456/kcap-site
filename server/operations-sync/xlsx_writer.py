@@ -138,6 +138,7 @@ def fill(template, output, data, snapshot):
     temp=target.with_suffix('.xlsx.pending')
     with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED) as result:
         for path,content in parts.items():result.writestr(path,content)
+    temp.chmod(0o600)
     with zipfile.ZipFile(temp) as saved:
         if saved.testzip() is not None:raise ReportError('xlsx_integrity_failed')
         for i,(name,expected) in enumerate(HEADERS.items(),1):
