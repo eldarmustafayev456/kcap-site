@@ -206,7 +206,7 @@ class OperationsTests(unittest.TestCase):
     def test_lost_create_response_adopts_existing_page(self):
         fake = FakeNotion(); fake.lose_create = True
         projector = Projector(self.ledger, fake, self.config)
-        with self.assertRaises(NotionError): projector.sync()
+        self.assertTrue(projector.sync()["review"])
         projector.sync()
         self.assertEqual(len(fake.pages), 2)
 
@@ -215,7 +215,7 @@ class OperationsTests(unittest.TestCase):
         projector.sync()
         self.ingest(message())
         fake.lose_append = True
-        with self.assertRaises(NotionError): projector.sync()
+        self.assertTrue(projector.sync()["review"])
         result = projector.sync()
         self.assertEqual(result["pending"], 0)
         self.assertEqual(self.ledger.db.execute("SELECT COUNT(*) FROM projections").fetchone()[0], 2)
@@ -232,6 +232,25 @@ class OperationsTests(unittest.TestCase):
         for method, path, payload in fake.writes:
             if method == "PATCH" and path.startswith("pages/"):
                 self.assertNotIn("Статус", payload["properties"])
+
+    def test_same_contact_can_represent_two_distinct_companies(self):
+        fake = FakeNotion(); projector = Projector(self.ledger, fake, self.config)
+        projector.sync()
+        other = dict(PAYLOAD, company_name="TEST Other Company")
+        with self.ledger.transaction():
+            self.ledger.request("KCAP-R-2026-1000008", other, utc(), True)
+        self.assertEqual(projector.sync()["review"], [])
+        self.assertEqual(sum(p["source"] == "companies" for p in fake.pages.values()), 2)
+
+    def test_one_notion_failure_does_not_stop_other_requests(self):
+        fake = FakeNotion(); projector = Projector(self.ledger, fake, self.config)
+        projector.sync()
+        first = next(p for p in fake.pages.values() if p["source"] == "requests")
+        first["properties"]["Статус"] = {"status": {"name": "unsupported"}}
+        with self.ledger.transaction():
+            self.ledger.request("KCAP-R-2026-1000008", PAYLOAD, utc(), True)
+        self.assertEqual(len(projector.sync()["review"]), 1)
+        self.assertEqual(sum(p["source"] == "requests" for p in fake.pages.values()), 2)
 
     def test_html_mail_is_text_only_and_does_not_execute(self):
         m = EmailMessage(); m["From"] = CLIENT; m["To"] = MAILBOX; m["Subject"] = RID

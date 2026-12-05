@@ -131,14 +131,22 @@ class Projector:
             found = self.notion.query(self.config["companies_source"], "Ключ компании", key)
             if found:
                 return found
-            # An existing contact may represent another company: never merge on email/name alone.
-            candidates = self.notion.query(self.config["companies_source"], "Рабочая почта",
-                                            payload["contact_email"], "email")
+            # One contact can represent different companies. A new email must not
+            # create a second company when the supplied company identity matches.
+            candidates = self.notion.query(self.config["companies_source"], "Компания",
+                                            payload["company_name"], "title")
             if candidates:
                 candidate = candidates[0]
                 properties = candidate["properties"]
                 name = title_value(properties, "Компания").strip().casefold()
-                if name != payload["company_name"].strip().casefold():
+                country = "".join(x.get("plain_text", x.get("text", {}).get("content", ""))
+                                  for x in properties.get("Страна", {}).get("rich_text", [])).strip().casefold()
+                old_domain = (properties.get("Домен", {}).get("url") or "").rstrip("/").casefold()
+                new_domain = (payload.get("company_website") or "").rstrip("/").casefold()
+                same_email = properties.get("Рабочая почта", {}).get("email") == payload["contact_email"]
+                compatible_country = not country or not payload.get("company_country") or country == payload["company_country"].strip().casefold()
+                if (name != payload["company_name"].strip().casefold() or not compatible_country
+                        or not (same_email or (old_domain and old_domain == new_domain))):
                     raise NotionError("company_identity_needs_review")
                 return candidates
             return []
@@ -268,53 +276,73 @@ class Projector:
     def sync(self, budget_seconds=45):
         deadline = time.monotonic() + budget_seconds
         count = 0
+        errors = []
         for request in self.db.execute("SELECT * FROM requests ORDER BY created_at").fetchall():
             if time.monotonic() >= deadline: break
-            page = self.request_page(request)
-            observed = self.notion.request("GET", "pages/" + page)
-            status = (observed["properties"].get("Статус", {}).get("status") or {}).get("name")
-            if status not in STATUSES:
-                raise NotionError("unexpected_commercial_status_needs_review")
-            with self.ledger.transaction():
-                self.ledger.change_status(request["request_id"], status, "explicit status observed in Notion")
-            root = self.journal_root(page)
-            existing = self.notion.children(root)
-            for event in self.db.execute("SELECT * FROM events WHERE request_id=? ORDER BY occurred_at,event_id",
-                                         (request["request_id"],)).fetchall():
-                if time.monotonic() >= deadline: break
-                previous = self.db.execute("SELECT * FROM projections WHERE event_id=?", (event["event_id"],)).fetchone()
-                if previous and previous["notion_block_id"]: continue
-                found = [block for block in existing if event["event_id"] in block_text(block)]
-                if len(found) > 1: raise NotionError("duplicate_event_block_needs_review")
-                if found:
-                    identifier = found[0]["id"]
-                else:
-                    if previous and previous["uncertain"]:
-                        raise NotionError("uncertain_event_append_needs_review")
-                    block = self.event_block(event)
-                    with self.ledger.transaction():
-                        self.db.execute("INSERT OR REPLACE INTO projections VALUES(?,NULL,1)", (event["event_id"],))
-                    try:
-                        result = self.notion.request("PATCH", "blocks/" + root + "/children", {"children": [block]})
-                    except NotionError as error:
-                        if str(error) in {"notion_http_400", "notion_http_401", "notion_http_403",
-                                          "notion_http_404", "notion_http_409", "notion_http_422", "notion_http_429"}:
-                            with self.ledger.transaction():
-                                self.db.execute("UPDATE projections SET uncertain=0 WHERE event_id=?", (event["event_id"],))
-                        raise
-                    identifier = result["results"][0]["id"]
-                    existing.append(result["results"][0])
+            try:
+                page = self.request_page(request)
+                observed = self.notion.request("GET", "pages/" + page)
+                status = (observed["properties"].get("Статус", {}).get("status") or {}).get("name")
+                if status not in STATUSES:
+                    raise NotionError("unexpected_commercial_status_needs_review")
                 with self.ledger.transaction():
-                    self.db.execute("INSERT OR REPLACE INTO projections VALUES(?,?,0)", (event["event_id"], identifier))
-                count += 1
-            total = self.db.execute("SELECT COUNT(*) FROM events WHERE request_id=?", (request["request_id"],)).fetchone()[0]
-            pending = self.db.execute("""SELECT COUNT(*) FROM events e LEFT JOIN projections p USING(event_id)
-                 WHERE e.request_id=? AND p.notion_block_id IS NULL""", (request["request_id"],)).fetchone()[0]
-            last = self.db.execute("SELECT MAX(occurred_at) FROM events WHERE request_id=?", (request["request_id"],)).fetchone()[0]
-            fields = {"Событий": {"number": total}, "Синхронизация": {"select": {"name": "Pending" if pending else "Synced"}}}
-            if last: fields["Последнее событие"] = {"date": {"start": last}}
-            # Deliberately absent: Статус, Ответственный, Срок, Следующий шаг.
-            self.notion.request("PATCH", "pages/" + page, {"properties": fields})
-        return {"events_projected": count,
+                    self.ledger.change_status(request["request_id"], status, "explicit status observed in Notion")
+                root = self.journal_root(page)
+                existing = self.notion.children(root)
+                for event in self.db.execute("SELECT * FROM events WHERE request_id=? ORDER BY occurred_at,event_id",
+                                             (request["request_id"],)).fetchall():
+                    if time.monotonic() >= deadline: break
+                    previous = self.db.execute("SELECT * FROM projections WHERE event_id=?", (event["event_id"],)).fetchone()
+                    if previous and previous["notion_block_id"]: continue
+                    found = [block for block in existing if event["event_id"] in block_text(block)]
+                    if len(found) > 1: raise NotionError("duplicate_event_block_needs_review")
+                    if found:
+                        identifier = found[0]["id"]
+                    else:
+                        if previous and previous["uncertain"]:
+                            raise NotionError("uncertain_event_append_needs_review")
+                        block = self.event_block(event)
+                        with self.ledger.transaction():
+                            self.db.execute("INSERT OR REPLACE INTO projections VALUES(?,NULL,1)", (event["event_id"],))
+                        try:
+                            result = self.notion.request("PATCH", "blocks/" + root + "/children", {"children": [block]})
+                        except NotionError as error:
+                            if str(error) in {"notion_http_400", "notion_http_401", "notion_http_403",
+                                              "notion_http_404", "notion_http_409", "notion_http_422", "notion_http_429"}:
+                                with self.ledger.transaction():
+                                    self.db.execute("UPDATE projections SET uncertain=0 WHERE event_id=?", (event["event_id"],))
+                            raise
+                        identifier = result["results"][0]["id"]
+                        existing.append(result["results"][0])
+                    with self.ledger.transaction():
+                        self.db.execute("INSERT OR REPLACE INTO projections VALUES(?,?,0)", (event["event_id"], identifier))
+                    count += 1
+                total = self.db.execute("SELECT COUNT(*) FROM events WHERE request_id=?", (request["request_id"],)).fetchone()[0]
+                pending = self.db.execute("""SELECT COUNT(*) FROM events e LEFT JOIN projections p USING(event_id)
+                     WHERE e.request_id=? AND p.notion_block_id IS NULL""", (request["request_id"],)).fetchone()[0]
+                last = self.db.execute("SELECT MAX(occurred_at) FROM events WHERE request_id=?", (request["request_id"],)).fetchone()[0]
+                fields = {"Событий": {"number": total}, "Синхронизация": {"select": {"name": "Pending" if pending else "Synced"}}}
+                if last: fields["Последнее событие"] = {"date": {"start": last}}
+                # Deliberately absent: Статус, Ответственный, Срок, Следующий шаг.
+                self.notion.request("PATCH", "pages/" + page, {"properties": fields})
+                with self.ledger.transaction():
+                    self.db.execute("UPDATE review SET resolved_request_id=? WHERE review_id=?",
+                                    (request["request_id"], __import__("store").stable_id("review:notion:" + request["request_id"])))
+            except NotionError as error:
+                code = str(error)
+                errors.append({"request_id": request["request_id"], "code": code})
+                with self.ledger.transaction():
+                    self.ledger.review("notion:" + request["request_id"], code,
+                                       {"request_id": request["request_id"], "stage": "notion_projection"})
+                    self.db.execute("UPDATE review SET resolved_request_id=NULL WHERE review_id=?",
+                                    (__import__("store").stable_id("review:notion:" + request["request_id"]),))
+                current = self.db.execute("SELECT notion_id FROM requests WHERE request_id=?", (request["request_id"],)).fetchone()
+                if current and current[0]:
+                    try:
+                        self.notion.request("PATCH", "pages/" + current[0],
+                                            {"properties": {"Синхронизация": {"select": {"name": "Review"}}}})
+                    except NotionError:
+                        pass
+        return {"events_projected": count, "review": errors,
                 "pending": self.db.execute("""SELECT COUNT(*) FROM events e LEFT JOIN projections p USING(event_id)
                     WHERE p.notion_block_id IS NULL""").fetchone()[0]}
