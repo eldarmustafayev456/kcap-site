@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 namespace KcapWebsiteMail;
+function testPlain(array $args): string {preg_match('/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n(.*?)(?=--kcap_)/s',$args[2],$m);return base64_decode($m[1]??'');}
+
 require __DIR__.'/core.php';require __DIR__.'/acknowledgements.php';umask(0077);
 $checks=[];
 function ackCheck(bool $ok,string $label):void {global $checks;if(!$ok)throw new \RuntimeException($label);$checks[]=$label;}
@@ -18,9 +20,9 @@ $row=ackRequest($db,$d,2);dispatchAcknowledgements($db,$dir,$cfg,$transport);
 ackCheck(count($calls)===1 && (int)$db->query('SELECT COUNT(*) FROM acknowledgements')->fetchColumn()===1,'historical requests excluded');
 ackCheck($calls[0][0]===$d['contact_email'] && $calls[0][3]['Reply-To']==='project@koreacentralasia.com','validated recipient and work reply address');
 ackCheck($calls[0][3]['Auto-Submitted']==='auto-replied' && $calls[0][4]==='-f<>','auto-reply marker and empty envelope');
-$body=base64_decode($calls[0][2]);ackCheck(str_contains($body,$row['request_id']) && !str_contains($body,$d['message']),'reference included without echoing submitted content');
+$body=testPlain($calls[0]);ackCheck(str_contains($body,$row['request_id']) && !str_contains($body,$d['message']),'reference included without echoing submitted content');
 dispatchAcknowledgements($db,$dir,$cfg,$transport);ackCheck(count($calls)===1,'repeat worker does not resend');
-foreach(['ru'=>'Здравствуйте','en'=>'Thank you','ko'=>'문의해 주셔서'] as $lang=>$text){$v=$row;$t=$d;$t['language']=$lang;$v['payload']=json_encode($t);ackCheck(str_contains(base64_decode(acknowledgementMessage($v)[2]),$text),'localized '.$lang);}
+foreach(['ru'=>'Здравствуйте','en'=>'Thank you','ko'=>'문의해 주셔서'] as $lang=>$text){$v=$row;$t=$d;$t['language']=$lang;$v['payload']=json_encode($t);ackCheck(str_contains(testPlain(acknowledgementMessage($v)),$text),'localized '.$lang);}
 foreach(['project@koreacentralasia.com','info@koreacentralasia.com','website-test@example.com','x@fake.test','no-reply@unit.example.edu',"x@unit.example.edu\r\nBcc:other@unit.example.edu"] as $email) ackCheck(!acknowledgementRecipient($email),'unsafe or internal recipient blocked '.$email);
 $bad=$d;$bad['contact_email']='project@koreacentralasia.com';ackRequest($db,$bad,3);dispatchAcknowledgements($db,$dir,$cfg,$transport);ackCheck(count($calls)===1 && (int)$db->query("SELECT COUNT(*) FROM acknowledgements WHERE mail_state='suppressed'")->fetchColumn()===1,'internal address is recorded without sending');
 $fresh=$d;$fresh['contact_email']='retry@unit.example.edu';ackRequest($db,$fresh,4);dispatchAcknowledgements($db,$dir,$cfg,fn(...$a)=>false);ackCheck($db->query('SELECT mail_state FROM acknowledgements WHERE request_seq=4')->fetchColumn()==='pending','transport refusal retained');

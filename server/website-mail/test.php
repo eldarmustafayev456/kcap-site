@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 namespace KcapWebsiteMail;
+function testPlain(array $args): string {preg_match('/Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n(.*?)(?=--kcap_)/s',$args[2],$m);return base64_decode($m[1]??'');}
+
 require __DIR__.'/core.php';umask(0077);
 $config=json_decode(file_get_contents(__DIR__.'/config.example.json'),true,32,JSON_THROW_ON_ERROR);
 $passed=[];
@@ -24,7 +26,7 @@ $dir=sys_get_temp_dir().'/kcap-website-unit-'.bin2hex(random_bytes(5));mkdir($di
 $changed=$data;$changed['message']='different';rejects(fn()=>accept($db,$changed,'test-ip',time()),409,'changed retry conflicts');
 check((int)$db->query('SELECT count(*) FROM requests')->fetchColumn()===1,'one durable record');
 $mail=message($db->query('SELECT * FROM requests')->fetch());check($mail[0]==='project@koreacentralasia.com' && $mail[3]['Reply-To']==='website-test@example.com','fixed recipient and reply-to');
-check(str_contains(base64_decode(str_replace("\r\n",'',$mail[2])),$id),'reference in body');
+check(str_contains(testPlain($mail),$id),'reference in body');
 $calls=0;$transport=function(...$args)use(&$calls){$calls++;return true;};dispatch($db,$dir,$transport);dispatch($db,$dir,$transport);check($calls===1,'worker replay does not resend');
 $next=$data;$next['idempotency_key']='b2b2b2b2-2222-4222-8222-222222222222';accept($db,$next,'test-ip',time());dispatch($db,$dir,fn(...$args)=>false);check($db->query('SELECT mail_state FROM requests ORDER BY seq DESC LIMIT 1')->fetchColumn()==='pending','refused send remains pending');
 $db->exec('UPDATE requests SET retry_at=0');dispatch($db,$dir,$transport);check($calls===2,'refused send can recover');

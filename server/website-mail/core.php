@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace KcapWebsiteMail;
+require_once __DIR__.'/branded-mail.php';
 
 final class Rejection extends \RuntimeException {
     public function __construct(public int $http, string $reason) { parent::__construct($reason); }
@@ -91,7 +92,7 @@ function message(array $row): array {
     $lines=['New KCAP website enquiry','Reference: '.$row['request_id'],'Type: '.$kind,'Language: '.$d['language'],'Received UTC: '.$row['created_at'],'Page: https://www.koreacentralasia.com/'.$d['language'].'/'.$page,''];
     foreach ($d as $key=>$value) if (!in_array($key,['website','idempotency_key','schema_version','request_type','language'],true)) $lines[]=$key.': '.(is_array($value)?json_encode($value,JSON_UNESCAPED_UNICODE): (is_bool($value)?($value?'Yes':'No'):$value));
     $headers=['From'=>'KCAP Website <project@koreacentralasia.com>','Reply-To'=>$d['contact_email'],'MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64','Auto-Submitted'=>'auto-generated','X-Auto-Response-Suppress'=>'All','Precedence'=>'bulk','Message-ID'=>'<'.$row['request_id'].'@forms.koreacentralasia.com>','X-KCAP-Request-ID'=>$row['request_id']];
-    return ['project@koreacentralasia.com','['.$row['request_id'].'] KCAP '.$kind,chunk_split(base64_encode(implode("\r\n",$lines)),76,"\r\n"),$headers];
+    return brandMessage(['project@koreacentralasia.com','['.$row['request_id'].'] KCAP '.$kind,chunk_split(base64_encode(implode("\r\n",$lines)),76,"\r\n"),$headers], $row, false);
 }
 function dispatch(\PDO $db,string $directory,?callable $transport=null): array {
     $lock=fopen($directory.'/dispatch.lock','c'); if (!$lock||!flock($lock,LOCK_EX|LOCK_NB)) return ['state'=>'busy'];

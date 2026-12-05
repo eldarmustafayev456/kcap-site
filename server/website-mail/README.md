@@ -40,3 +40,8 @@ Run `test.php` and `test-acknowledgements.php` with PHP 8.4 from the private dir
 End-to-end testing uses clearly labelled synthetic data, a reserved example.com contact address and only the KCAP work mailbox. Verify both the browser reference and the actual Roundcube message, not only a successful HTTP response.
 
 To pause intake set `enabled=false` in the private configuration. Stored requests remain intact. Restore the previous static release through GitHub if necessary. Remove only this worker's marked cron entry when retiring it; do not replace the entire crontab. Keep intake disabled while restoring a database and reconcile already-sent references before restarting the worker.
+
+
+## Branded messages
+
+See [BRANDED-MAIL.md](BRANDED-MAIL.md) for the shared KCAP HTML/plain-text templates and CID-embedded logo, tests and deployment sequence. Visitor acknowledgement controls, existing queues and configuration are preserved.

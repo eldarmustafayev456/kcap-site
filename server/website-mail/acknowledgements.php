@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace KcapWebsiteMail;
+require_once __DIR__.'/branded-mail.php';
 
 function acknowledgementRecipient(string $email): bool {
     if (!filter_var($email,FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/',$email)) return false;
@@ -22,7 +23,7 @@ function acknowledgementMessage(array $request): array {
     $body=$bodies[$d['language']??'']??$bodies['en'];
     $headers=['From'=>'KCAP <project@koreacentralasia.com>','Reply-To'=>'project@koreacentralasia.com','MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64','Auto-Submitted'=>'auto-replied','X-Auto-Response-Suppress'=>'All','Precedence'=>'bulk','Message-ID'=>'<ack-'.$id.'@forms.koreacentralasia.com>','X-KCAP-Request-ID'=>$id];
     // All shell parameters are fixed. The empty envelope sender prevents bounce loops.
-    return [$d['contact_email'],'['.$id.'] KCAP - Enquiry received',chunk_split(base64_encode(str_replace("\n","\r\n",$body)),76,"\r\n"),$headers,'-f<>'];
+    return brandMessage([$d['contact_email'],'['.$id.'] KCAP - Enquiry received',chunk_split(base64_encode(str_replace("\n","\r\n",$body)),76,"\r\n"),$headers,'-f<>'], $request, true);
 }
 
 function dispatchAcknowledgements(\PDO $db,string $directory,array $config,?callable $transport=null): array {
