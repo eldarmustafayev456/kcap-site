@@ -23,17 +23,19 @@ class Generator:
         fingerprint = hashlib.sha256(dumps({'mode':mode,'actor':actor}).encode()).hexdigest()
         old = ledger.db.execute('SELECT * FROM register_runs WHERE idempotency_key=?',(idempotency_key,)).fetchone()
         if old:
-            if old['fingerprint'] != fingerprint:
-                raise ReportError('generation_key_conflict')
-            if old['state'] != 'ready':
-                raise ReportError('generation_not_ready' if old['state'] in {'collecting','rendering'} else 'previous_generation_failed')
-            if (dt.datetime.now(dt.timezone.utc)-iso(old['snapshot_at'])).total_seconds()>self.config.get('generation_retry_ttl_seconds',60):
-                raise ReportError('generation_retry_expired')
-            file=pathlib.Path(old['path'])
-            if not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest()!=old['sha256']:
-                raise ReportError('generated_file_integrity_failed')
-            result=json.loads(old['result']);result['same_request_retry']=True
-            ledger.db.close();return result
+            try:
+                if old['fingerprint'] != fingerprint:
+                    raise ReportError('generation_key_conflict')
+                if old['state'] != 'ready':
+                    raise ReportError('generation_not_ready' if old['state'] in {'collecting','rendering'} else 'previous_generation_failed')
+                if (dt.datetime.now(dt.timezone.utc)-iso(old['snapshot_at'])).total_seconds()>self.config.get('generation_retry_ttl_seconds',60):
+                    raise ReportError('generation_retry_expired')
+                file=pathlib.Path(old['path'])
+                if not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest()!=old['sha256']:
+                    raise ReportError('generated_file_integrity_failed')
+                result=json.loads(old['result']);result['same_request_retry']=True
+                return result
+            finally:ledger.db.close()
         identifier=str(uuid.uuid4())
         with ledger.transaction():
             ledger.db.execute('INSERT INTO register_runs(generation_id,idempotency_key,fingerprint,mode,state,created_at) VALUES(?,?,?,?,?,?)',
