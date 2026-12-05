@@ -29,6 +29,20 @@ def generic_message(config, row):
         message["In-Reply-To"] = row["message_key"]
         message["References"] = row["message_key"]
     message.set_content(config["ordinary_ack_body"], charset="utf-8")
+    if config.get("ordinary_brand_renderer"):
+        rendered = subprocess.run(
+            [config.get("php_binary", "/opt/cpanel/ea-php84/root/usr/bin/php"), config["ordinary_brand_renderer"]],
+            input=json.dumps({"plain": config["ordinary_ack_body"], "request_id": row["request_id"] or "",
+                              "language": config.get("ordinary_ack_header_language", "en")}, ensure_ascii=False).encode(),
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
+        if rendered.returncode:
+            raise RuntimeError("ordinary_branding_failed")
+        branded = json.loads(rendered.stdout)
+        if not branded.get("html") or not branded.get("logo_base64"):
+            raise RuntimeError("ordinary_branding_incomplete")
+        message.add_alternative(branded["html"], subtype="html", charset="utf-8")
+        message.get_payload()[-1].add_related(__import__("base64").b64decode(branded["logo_base64"], validate=True),
+            maintype="image", subtype="png", cid="<kcap-logo>", disposition="inline", filename="kcap-logo.png")
     return message.as_bytes()
 
 
