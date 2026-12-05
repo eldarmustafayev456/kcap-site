@@ -1,0 +1,54 @@
+{
+  "enabled": false,
+  "test_only": true,
+  "test_ips": [
+    "127.0.0.1",
+    "::1",
+    "167.235.222.200",
+    "92.253.192.242"
+  ],
+  "rate_key": "",
+  "consent_version": "website-forms-2026-12-05",
+  "projects": {
+    "KCAP-KG-003": {
+      "en": "ZiL ski base expansion",
+      "ko": "ZiL 스키장 확장",
+      "ru": "Расширение горнолыжной базы ZiL"
+    },
+    "KCAP-KG-004": {
+      "en": "Autoborgenik Service logistics centre",
+      "ko": "Autoborgenik Service 물류센터",
+      "ru": "Autoborgenik Service — логистический центр"
+    },
+    "KCAP-KG-002": {
+      "en": "Topurak-Bel wind power plant",
+      "ko": "토푸라크벨 풍력발전소",
+      "ru": "Ветроэлектростанция Топурак-Бел"
+    },
+    "KCAP-UZ-001": {
+      "en": "Karakalpak Basaltwool — insulation materials",
+      "ko": "Karakalpak Basaltwool — 단열재",
+      "ru": "Karakalpak Basaltwool — теплоизоляционные материалы"
+    },
+    "KCAP-KG-001": {
+      "en": "Agroplast — tomato paste production",
+      "ko": "Agroplast — 토마토 페이스트 생산",
+      "ru": "Agroplast — производство томатной пасты"
+    },
+    "KCAP-UZ-004": {
+      "en": "Solar and electric water heaters — Kanlikul",
+      "ko": "태양열 및 전기 온수기 — 칸리쿨",
+      "ru": "Солнечные и электрические водонагреватели — Канлыкуль"
+    },
+    "KCAP-UZ-003": {
+      "en": "Waste paper recycling and cardboard — Nukus",
+      "ko": "폐지 재활용 및 판지 생산 — 누쿠스",
+      "ru": "Переработка макулатуры и производство картона — Нукус"
+    },
+    "KCAP-UZ-002": {
+      "en": "Medical glove production — Nukus",
+      "ko": "의료용 장갑 생산 — 누쿠스",
+      "ru": "Производство медицинских перчаток — Нукус"
+    }
+  }
+}
