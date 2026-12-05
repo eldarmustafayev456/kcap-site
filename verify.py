@@ -64,12 +64,14 @@ for path, page in parsed.items():
             expected = ORIGIN + "/" + other + route[len(locale)+1:]
             assert page.alternates.get(other) == expected, f"{rel}: {other} alternate mismatch"
         assert 'name="robots" content="index,follow"' in source, f"{rel}: not public"
-        assert "connect-src 'none'" in source and "form-action 'none'" in source, f"{rel}: missing static form policy"
+        assert "connect-src https://forms.koreacentralasia.com" in source and "form-action 'none'" in source, f"{rel}: missing scoped form policy"
         assert 'data-theme-toggle' in source and 'id="ui-labels"' in source, str(rel)
     for form in page.forms:
         if "data-mailto" not in form: continue
         assert form["data-mailto"] == "project@koreacentralasia.com", str(rel)
-        assert "data-endpoint" not in form, str(rel)
+        assert form.get("data-endpoint") == "https://forms.koreacentralasia.com/website-enquiry.php", str(rel)
+        assert form.get("data-consent-version") == "website-forms-2026-12-05", str(rel)
+        assert 'name="privacy_consent" required' in source, str(rel)
         assert form.get("action") in (None, "#"), str(rel)
         forms[form.get("data-intake", "contact")] += 1
 assert not errors, "\n".join(errors)
@@ -80,10 +82,17 @@ assert not (ROOT / "admin").exists(), "Legacy editor must not be deployed"
 for path in (ROOT / "assets").glob("*.js"):
     source = path.read_text()
     for transport in ("fetch(", "XMLHttpRequest", "sendBeacon("):
-        assert transport not in source, f"{path.name}: unexpected network submission"
+        if path.name == "release-mail-v1.js":
+            assert transport != "fetch(" or source.count("fetch(") == 1
+            assert "https://forms.koreacentralasia.com/website-enquiry.php" in source
+            assert "credentials:\'omit\'" in source
+            assert "sessionStorage" in source and "SHA-256" in source
+        else:
+            assert transport not in source, f"{path.name}: unexpected network submission"
 robots = (ROOT / "robots.txt").read_text()
 assert "Disallow: /\n" not in robots and ORIGIN + "/sitemap.xml" in robots
 sitemap = ET.parse(ROOT / "sitemap.xml")
 locations = [e.text for e in sitemap.getroot().iter() if e.tag.endswith("}loc")]
 assert len(locations) == 78 and all(u.startswith(ORIGIN + "/") for u in locations)
-print(json.dumps({"localized_pages":78,"html_pages":len(parsed),"forms":dict(forms),"broken_links":errors,"canonical_domain":ORIGIN,"transport":"visitor-prepared email; no backend"}, indent=2))
+print(json.dumps({"localized_pages":78,"html_pages":len(parsed),"forms":dict(forms),"broken_links":errors,"canonical_domain":ORIGIN,"transport":"durable aHost intake and fixed project mailbox notifications"}, indent=2))
+
