@@ -1,37 +1,89 @@
-import json
+"""Verify the generated public static release without network requests."""
 from pathlib import Path
 from html.parser import HTMLParser
-from urllib.parse import urlparse,unquote
-root=Path(__file__).resolve().parent;dist=root/'dist'
-projects=json.loads((root/'content/projects.json').read_text());news=json.loads((root/'content/news.json').read_text())
-class Check(HTMLParser):
- def __init__(self):super().__init__();self.ids=[];self.links=[];self.h1=0;self.lang=None
- def handle_starttag(self,tag,attrs):
-  a=dict(attrs)
-  if tag=='html':self.lang=a.get('lang')
-  if tag=='h1':self.h1+=1
-  if 'id' in a:self.ids.append(a['id'])
-  if tag in ('a','img','script','link'):
-   href=a.get('href') or a.get('src')
-   if href:self.links.append(href)
-projects=[p for p in projects if p.get('publication_status')=='published'];news=[n for n in news if n.get('publication_status')=='published']
-assert len({p['id'] for p in projects})==len(projects)
-errors=[];count=0
-for f in dist.glob('*/**/index.html'):
- if f.relative_to(dist).parts[0]=='admin':continue
- p=Check();p.feed(f.read_text());count+=1
- if p.lang not in ('en','ko','ru') or p.h1!=1:errors.append(str(f)+': language/h1')
- if len(p.ids)!=len(set(p.ids)):errors.append(str(f)+': duplicate ids')
- for href in p.links:
-  path=urlparse(href).path
-  if urlparse(href).scheme or not path or path.startswith('#'):continue
-  # The build supports a GitHub repository prefix, regardless of local preview base.
-  if path.startswith('/kcap-site/'):path=path[len('/kcap-site'):]
-  target=dist/unquote(path.lstrip('/'))
-  if target.is_dir():target=target/'index.html'
-  if not target.exists():errors.append(str(f)+': missing '+href)
- for n in ['Illustrative entry','Demonstration template','Предложенная редакция','Демонстрационная запись']:
-  if n in f.read_text():errors.append(str(f)+': review placeholder '+n)
-assert count==3*(9+len(projects)+len(news)),count
-assert not errors,'\n'.join(errors[:30])
-print(f'PASS: {count} language pages; {len(projects)} projects; {len(news)} news; unique IDs; internal links and assets.')
+from urllib.parse import urlsplit, unquote
+from collections import Counter
+import json
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parent / "dist"
+ORIGIN = "https://www.koreacentralasia.com"
+LANGS = ("en", "ko", "ru")
+
+class Page(HTMLParser):
+    def __init__(self, source):
+        super().__init__()
+        self.links = []
+        self.ids = set()
+        self.forms = []
+        self.canonicals = []
+        self.alternates = {}
+        self.lang = None
+        self.h1 = 0
+        self.feed(source)
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "html": self.lang = a.get("lang")
+        if tag == "h1": self.h1 += 1
+        if a.get("id"): self.ids.add(a["id"])
+        if tag == "form": self.forms.append(a)
+        if tag in ("a", "link", "img", "script"):
+            value = a.get("href") if tag in ("a", "link") else a.get("src")
+            if value: self.links.append(value)
+        if tag == "link" and a.get("rel") == "canonical": self.canonicals.append(a["href"])
+        if tag == "link" and a.get("rel") == "alternate": self.alternates[a.get("hreflang")] = a.get("href")
+
+assert ROOT.is_dir(), "Run python build.py first."
+parsed = {p.resolve(): Page(p.read_text()) for p in ROOT.rglob("*.html")}
+assert len(parsed) == 80, f"Expected 80 HTML pages, got {len(parsed)}"
+localized = [p for p in parsed if p.relative_to(ROOT).parts[0] in LANGS]
+assert len(localized) == 78, "Expected 78 localized pages"
+errors = []
+forms = Counter()
+for path, page in parsed.items():
+    rel = path.relative_to(ROOT)
+    source = path.read_text()
+    for value in page.links:
+        u = urlsplit(value)
+        if u.netloc or u.scheme:
+            if u.netloc.endswith("chatgpt.site") or "127.0.0.1" in u.netloc:
+                errors.append(f"{rel}: preview link {value}")
+            continue
+        target = (ROOT / unquote(u.path).lstrip("/") if u.path.startswith("/") else path.parent / unquote(u.path)) if u.path else path
+        if u.path.endswith("/") or target.is_dir(): target /= "index.html"
+        if not target.exists(): errors.append(f"{rel}: missing {value}")
+        elif u.fragment and target.resolve() in parsed and u.fragment not in parsed[target.resolve()].ids:
+            errors.append(f"{rel}: missing anchor {value}")
+    if path in localized:
+        locale = rel.parts[0]
+        route = "/" + str(rel).removesuffix("index.html")
+        assert page.lang == locale, str(rel)
+        assert page.h1 == 1, f"{rel}: expected one h1"
+        assert page.canonicals == [ORIGIN + route], f"{rel}: canonical mismatch"
+        for other in LANGS:
+            expected = ORIGIN + "/" + other + route[len(locale)+1:]
+            assert page.alternates.get(other) == expected, f"{rel}: {other} alternate mismatch"
+        assert 'name="robots" content="index,follow"' in source, f"{rel}: not public"
+        assert "connect-src 'none'" in source and "form-action 'none'" in source, f"{rel}: missing static form policy"
+        assert 'data-theme-toggle' in source and 'id="ui-labels"' in source, str(rel)
+    for form in page.forms:
+        if "data-mailto" not in form: continue
+        assert form["data-mailto"] == "project@koreacentralasia.com", str(rel)
+        assert "data-endpoint" not in form, str(rel)
+        assert form.get("action") in (None, "#"), str(rel)
+        forms[form.get("data-intake", "contact")] += 1
+assert not errors, "\n".join(errors)
+assert dict(forms) == {"contact":3,"showroom_offer":3,"business_landing":3,"project_interest":24}, forms
+assert not list(ROOT.rglob("*.php")), "Server code must not be deployed"
+assert not list(ROOT.rglob("*.json")), "Raw source data must not be deployed"
+assert not (ROOT / "admin").exists(), "Legacy editor must not be deployed"
+for path in (ROOT / "assets").glob("*.js"):
+    source = path.read_text()
+    for transport in ("fetch(", "XMLHttpRequest", "sendBeacon("):
+        assert transport not in source, f"{path.name}: unexpected network submission"
+robots = (ROOT / "robots.txt").read_text()
+assert "Disallow: /\n" not in robots and ORIGIN + "/sitemap.xml" in robots
+sitemap = ET.parse(ROOT / "sitemap.xml")
+locations = [e.text for e in sitemap.getroot().iter() if e.tag.endswith("}loc")]
+assert len(locations) == 78 and all(u.startswith(ORIGIN + "/") for u in locations)
+print(json.dumps({"localized_pages":78,"html_pages":len(parsed),"forms":dict(forms),"broken_links":errors,"canonical_domain":ORIGIN,"transport":"visitor-prepared email; no backend"}, indent=2))

@@ -1,53 +1,41 @@
-# KCAP — Korea Central Asia Platform
+# KCAP — Korea Central Asia Business Platform
 
-Business Gateway Platform. First release candidate, English / Korean / Russian.
+Approved public website release, 5 December 2026. English, Korean and Russian; light and dark themes.
 
-This repository contains only website source and public-source content. Synced Brief documents and internal research are outside the repository.
+## Active website source
 
-## Build
+`website/` contains the reviewed static HTML, CSS, JavaScript and visual assets. It is the active public source for this release. Edit those files for website changes. The content-management workflow is deferred; there is no customer login or online editor in this release.
 
-Python 3.12; no external packages required.
+The historical `content/`, `admin/`, `server/` and top-level `assets/` are retained unchanged for reference and continuity. They are **not copied into the public build**. Editing legacy JSON files does not update this release. Do not store confidential material or credentials anywhere in this public repository.
+
+## Build and verify
+
+Python 3.12, no additional packages:
 
 ```sh
 python build.py
 python verify.py
+# Optional behaviour checks (Node.js, no packages):
+node checks/verify-email.cjs
+node checks/verify-business.cjs
 python -m http.server 8770 --directory dist
 ```
 
-GitHub Pages build uses an empty `BASE_PATH` and `SITE_ORIGIN=https://www.koreacentralasia.com`.
-For a custom domain or root hosting, use an empty `BASE_PATH` and the confirmed `SITE_ORIGIN`.
+The builder copies `website/` to a clean `dist/`. It requires root hosting: `BASE_PATH` must be empty. Canonical and alternate URLs are fixed to the existing primary domain `https://www.koreacentralasia.com`; `SITE_ORIGIN` does not rewrite the reviewed static source. The apex domain continues to redirect to www through the existing hosting configuration.
 
-## Content updates without editing code
+## Publication
 
-Open `https://www.koreacentralasia.com/admin/`. Select pages, projects, news or sectors. Edit the fields, including EN / 한국어 / RU. Save the update file, then upload it to the repository's `content` folder, replacing the same filename. Commit the update in GitHub. The build validates links and produces the updated pages.
+The existing `.github/workflows/pages.yml` is unchanged. An ordinary push to main runs the build and checks, then deploys `dist/` to GitHub Pages and the existing custom domain. The workflow can also be dispatched manually. A commit containing `[skip ci]` suppresses its push-triggered run when a source-only update is intended. Do not use a production push merely to preview unapproved changes.
 
-The editor prepares a file locally; it does not directly save to GitHub. GitHub sign-in and write permission are required for uploading it. To edit an existing draft, import the corresponding original content file from GitHub. Only published records are served in the website editor. Project and news records support `draft` / `published`; featured projects appear on the homepage.
+The website source, legacy source and build scripts can be recovered from Git history. The pre-release main baseline is `f7f13345b245308c04f45bf4af1600dd200779e0`.
 
-All content and history in this repository are public. Do not store confidential materials or credentials here.
+## Content and enquiries
 
-## Release controls
+- 8 brief project profiles (4 Kyrgyzstan, 4 Uzbekistan); no object photography is invented. Scope, availability and participation terms require confirmation.
+- 4 clearly labelled Showroom demonstration examples, with no fictitious suppliers or contacts. They are not verified offers or items available to order.
+- 6 Business Landing services, plus Membership and Individual Services. Membership does not automatically include every service; scope is agreed separately.
+- 33 localized enquiry forms preserve the existing fields and validation. Business service links prefill the common enquiry without erasing the visitor's text or changing their chosen cooperation format.
 
-Pushes to main run the build, checks and deployment automatically. GitHub Pages source must be GitHub Actions. The workflow can also be run manually.
+Enquiry forms prepare an email addressed to `project@koreacentralasia.com`. The visitor reviews and sends it through their own mail application. A copyable fallback is provided. There is no server-side submission, delivery confirmation, attachment upload, account system, Notion connection or automatic publication of supplier offers. Testing uses synthetic data and does not send email.
 
-Korean review and public launch were confirmed by the user on October 13, 2026. GitHub builds use `PUBLIC_RELEASE=1`. The builder requires `korean_review_approved` in `content/release.json`; local preview defaults to noindex. Legal placeholder pages are excluded from indexing until final texts are supplied.
-
-## Current content
-
-8 source-based projects: 4 Kyrgyzstan, 4 Uzbekistan. Projects use KCAP IDs. Original references are held separately for internal records. Financial figures remain source-stated values, not financing requests. Stages are not invented to diversify filters.
-
-9 sectors and 3 news articles. The June 15, 2026 Uzbekistan–Korea forum article uses the photo provided for KCAP. KTI is described as a forum organizer, not a KCAP partner.
-
-## Contact
-
-General: info@koreacentralasia.com. Projects: project@koreacentralasia.com.
-
-The form prepares an email with visitor language and project reference in the visitor's mail client. It does not send a server-side message and never claims delivery. Server-side delivery, spam protection and delivery testing remain to be connected with an agreed provider.
-
-## Remaining before full acceptance
-
-- Confirm operator name/registration information; supply privacy and legal texts.
-- Connect server-side form delivery and anti-spam; verify received test messages.
-- Replace the file-upload editing workflow with direct authenticated saving if required.
-- Confirm HTTPS certificate issuance for the custom domain.
-
-The website currently has no analytics or tracking cookies. HTTPS for the GitHub Pages URL is provided by hosting. Primary domain: www.koreacentralasia.com. Its www CNAME points to eldarmustafayev456.github.io. The apex has four GitHub Pages A records and redirects to www. Mail stays on aHOST via MX → mail.koreacentralasia.com → 167.235.222.200; calendar/contact/FTP routes also retain the aHOST endpoint.
+General contact information and operator details are retained from the existing source. This release introduces no analytics. The theme preference is stored locally; Google Fonts loads external font resources, as disclosed on the privacy page. Mail/MX, aHost, PHP and other domains are outside this website deployment.
