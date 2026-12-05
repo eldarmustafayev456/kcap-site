@@ -20,7 +20,7 @@ function acknowledgementMessage(array $request): array {
         'ko'=>"안녕하세요.\n\nKCAP에 문의해 주셔서 감사합니다. 문의가 정상적으로 접수되었으며 접수 번호는 {$id}입니다.\n\n담당자가 내용을 검토한 후 빠른 시일 내에 연락드리겠습니다. 추가로 전달하실 내용이 있으면 제목의 접수 번호를 유지한 채 이 메일에 회신해 주세요.\n\n감사합니다.\nKCAP 팀\nproject@koreacentralasia.com\n\n이 메일은 문의 접수를 확인하는 자동 안내입니다."
     ];
     $body=$bodies[$d['language']??'']??$bodies['en'];
-    $headers=['From'=>'KCAP <project@koreacentralasia.com>','Reply-To'=>'project@koreacentralasia.com','MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64','Auto-Submitted'=>'auto-replied','X-Auto-Response-Suppress'=>'All','Message-ID'=>'<ack-'.$id.'@forms.koreacentralasia.com>','X-KCAP-Request-ID'=>$id];
+    $headers=['From'=>'KCAP <project@koreacentralasia.com>','Reply-To'=>'project@koreacentralasia.com','MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64','Auto-Submitted'=>'auto-replied','X-Auto-Response-Suppress'=>'All','Precedence'=>'bulk','Message-ID'=>'<ack-'.$id.'@forms.koreacentralasia.com>','X-KCAP-Request-ID'=>$id];
     // All shell parameters are fixed. The empty envelope sender prevents bounce loops.
     return [$d['contact_email'],'['.$id.'] KCAP - Enquiry received',chunk_split(base64_encode(str_replace("\n","\r\n",$body)),76,"\r\n"),$headers,'-f<>'];
 }
