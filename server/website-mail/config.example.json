@@ -1,5 +1,9 @@
 {
   "enabled": false,
+  "acknowledgements": {
+    "enabled": false,
+    "after_request_seq": 0
+  },
   "test_only": true,
   "test_ips": [
     "127.0.0.1",

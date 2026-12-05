@@ -1,6 +1,6 @@
 # KCAP public website mail intake v1
 
-This service receives the four published website form types and stores them before a mail worker notifies `project@koreacentralasia.com`. It is separate from the synthetic Notion pilot. There are no visitor auto-replies or arbitrary recipients.
+This service receives the four published website form types and stores them before a mail worker notifies `project@koreacentralasia.com`. The same minute worker sends the visitor a receipt confirmation in the form's language. It is separate from the synthetic Notion pilot. Confirmations contain the reference number and a fixed acknowledgement; they do not repeat the submitted enquiry or include attachments.
 
 ## Deployment
 
@@ -9,7 +9,19 @@ This service receives the four published website form types and stores them befo
 - The public `website-enquiry.php` wrapper only requires the private `http.php`. Scope PHP 8.4 to that file without changing the other sites or handlers.
 - Begin with `enabled=true`, `test_only=true` and explicit test IPs. Use `config.example.json` as a template, with project IDs and translated titles matching the released pages.
 - Schedule `worker.php` once per minute with the PHP 8.4 CLI. Preserve all existing cron entries. The worker uses a nonblocking lock and writes `worker-status.json` in the private directory.
-- After tests, set `test_only=false` and publish the static `website/` source through the existing GitHub Pages workflow. Only the HTTPS production origins are allowed by CORS. CORS is not authentication; validation, fixed recipients, honeypot and server-side limits also apply.
+- After tests, set `test_only=false` and publish the static `website/` source through the existing GitHub Pages workflow. Only the HTTPS production origins are allowed by CORS. CORS is not authentication; validation, fixed notification recipients, honeypot and server-side limits also apply.
+
+## Receipt confirmations
+
+Deploy `acknowledgements.php` before the updated worker. The configuration defaults to disabled. To enable it, set `acknowledgements.enabled=true` and explicitly set `acknowledgements.after_request_seq` to the current maximum request sequence. This cutoff prevents sending retrospective confirmations to old requests. Back up the private code, configuration and live SQLite database first.
+
+Each accepted website request gets at most one acknowledgement record. Validated contact addresses receive a short RU/EN/KO template matching the form language. Work-domain, reserved example and no-reply addresses are suppressed. Per-recipient abuse limits allow at most three confirmations per ten minutes and ten per day. Refused transport submissions retry once per minute, up to five attempts; uncertain or interrupted submissions become `review` and are never resent blindly.
+
+Acknowledgements use a fixed work From/Reply-To, deterministic Message-ID, `Auto-Submitted: auto-replied`, `X-Auto-Response-Suppress: All`, `Precedence: bulk` and a fixed empty envelope sender. Internal website notifications are also marked generated/bulk so the mailbox's vacation responder does not produce a second confirmation. Keep these headers when changing the mail code.
+
+Ordinary incoming mail uses the existing cPanel mailbox's separate autoresponder, with the short combined RU/EN/KO text and a 24-hour repeat interval per sender. The first eligible message is answered immediately; the 24-hour setting is a repeat limit, not a delay. Test ordinary-message delivery and generated-message suppression after changing either mechanism. This cPanel setting is not managed by the repository.
+
+Receipt confirmation is an acknowledgement of durable intake, not an answer from a specialist or a promise of a specialist response within five minutes. Internet mail delivery remains outside the worker's control. Monitor the private heartbeat's acknowledgement pending/review counts.
 
 ## Contract and recovery
 
@@ -23,7 +35,7 @@ Check the private worker heartbeat and counts of `pending` / `review` records. K
 
 ## Tests and rollback
 
-Run `test.php` with PHP 8.4 from the private directory. It uses a temporary database and fake mail transport, so it sends no mail. The static release is checked by the repository's `verify.py`.
+Run `test.php` and `test-acknowledgements.php` with PHP 8.4 from the private directory. They use temporary databases and fake mail transports, so they send no mail. The static release is checked by the repository's `verify.py`.
 
 End-to-end testing uses clearly labelled synthetic data, a reserved example.com contact address and only the KCAP work mailbox. Verify both the browser reference and the actual Roundcube message, not only a successful HTTP response.
 

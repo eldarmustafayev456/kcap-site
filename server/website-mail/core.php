@@ -90,7 +90,7 @@ function message(array $row): array {
     $page=$kind==='project_interest'?'projects/'.strtolower($d['project_id']).'/':(['showroom_offer'=>'showroom/','business_landing'=>'business-landing/','contact'=>'contact/'][$kind]);
     $lines=['New KCAP website enquiry','Reference: '.$row['request_id'],'Type: '.$kind,'Language: '.$d['language'],'Received UTC: '.$row['created_at'],'Page: https://www.koreacentralasia.com/'.$d['language'].'/'.$page,''];
     foreach ($d as $key=>$value) if (!in_array($key,['website','idempotency_key','schema_version','request_type','language'],true)) $lines[]=$key.': '.(is_array($value)?json_encode($value,JSON_UNESCAPED_UNICODE): (is_bool($value)?($value?'Yes':'No'):$value));
-    $headers=['From'=>'KCAP Website <project@koreacentralasia.com>','Reply-To'=>$d['contact_email'],'MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64','Message-ID'=>'<'.$row['request_id'].'@forms.koreacentralasia.com>','X-KCAP-Request-ID'=>$row['request_id']];
+    $headers=['From'=>'KCAP Website <project@koreacentralasia.com>','Reply-To'=>$d['contact_email'],'MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64','Auto-Submitted'=>'auto-generated','X-Auto-Response-Suppress'=>'All','Precedence'=>'bulk','Message-ID'=>'<'.$row['request_id'].'@forms.koreacentralasia.com>','X-KCAP-Request-ID'=>$row['request_id']];
     return ['project@koreacentralasia.com','['.$row['request_id'].'] KCAP '.$kind,chunk_split(base64_encode(implode("\r\n",$lines)),76,"\r\n"),$headers];
 }
 function dispatch(\PDO $db,string $directory,?callable $transport=null): array {
