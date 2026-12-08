@@ -35,9 +35,9 @@ class Page(HTMLParser):
 
 assert ROOT.is_dir(), "Run python build.py first."
 parsed = {p.resolve(): Page(p.read_text()) for p in ROOT.rglob("*.html")}
-assert len(parsed) == 80, f"Expected 80 HTML pages, got {len(parsed)}"
+assert len(parsed) == 83, f"Expected 83 HTML pages, got {len(parsed)}"
 localized = [p for p in parsed if p.relative_to(ROOT).parts[0] in LANGS]
-assert len(localized) == 78, "Expected 78 localized pages"
+assert len(localized) == 81, "Expected 81 localized pages"
 errors = []
 forms = Counter()
 for path, page in parsed.items():
@@ -58,6 +58,7 @@ for path, page in parsed.items():
         locale = rel.parts[0]
         route = "/" + str(rel).removesuffix("index.html")
         assert page.lang == locale, str(rel)
+        assert f"/{locale}/terms/" in page.links, f"{rel}: missing Terms link"
         assert page.h1 == 1, f"{rel}: expected one h1"
         assert page.canonicals == [ORIGIN + route], f"{rel}: canonical mismatch"
         for other in LANGS:
@@ -93,6 +94,6 @@ robots = (ROOT / "robots.txt").read_text()
 assert "Disallow: /\n" not in robots and ORIGIN + "/sitemap.xml" in robots
 sitemap = ET.parse(ROOT / "sitemap.xml")
 locations = [e.text for e in sitemap.getroot().iter() if e.tag.endswith("}loc")]
-assert len(locations) == 78 and all(u.startswith(ORIGIN + "/") for u in locations)
-print(json.dumps({"localized_pages":78,"html_pages":len(parsed),"forms":dict(forms),"broken_links":errors,"canonical_domain":ORIGIN,"transport":"durable aHost intake and fixed project mailbox notifications"}, indent=2))
+assert len(locations) == 81 and all(u.startswith(ORIGIN + "/") for u in locations)
+print(json.dumps({"localized_pages":len(localized),"html_pages":len(parsed),"forms":dict(forms),"broken_links":errors,"canonical_domain":ORIGIN,"transport":"durable aHost intake and fixed project mailbox notifications"}, indent=2))
 
