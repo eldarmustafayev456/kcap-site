@@ -1,0 +1,129 @@
+.access-band {
+  background: var(--mist);
+  border-block: 1px solid var(--line);
+}
+
+.access-intro {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  align-items: end;
+  gap: 16px 32px;
+  margin-bottom: 24px;
+}
+
+.access-intro h2, .access-intro p { margin: 0; }
+
+.access-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.access-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: clamp(20px, 3vw, 30px);
+  background: var(--surface);
+}
+
+.access-card h3 { margin: 0; font-size: clamp(1.3rem, 2vw, 1.65rem); }
+
+.access-card-member {
+  --accent: #0d3152;
+  --ink: #fff;
+  --muted: #c4d8e7;
+  --on-accent: #0d3152;
+  --line: #496981;
+  --brand: #9bdddb;
+  background: #0d3152;
+  color: var(--ink);
+}
+
+[data-theme=dark] .access-card-member {
+  --line: #567895;
+  background: #1b3b55;
+}
+
+.access-card-member h3 { color: var(--ink); }
+.access-card-member .action { background: #f5fafc; border-color: #f5fafc; }
+
+.access-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.access-price strong {
+  font-size: clamp(2rem, 3.5vw, 2.75rem);
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.access-price span { font-size: .875rem; }
+
+.access-benefits {
+  margin: 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  display: grid;
+  gap: 7px;
+}
+
+.access-benefits li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 10px;
+  line-height: 1.5;
+}
+
+.access-benefits li::before {
+  content: '';
+  width: 6px;
+  height: 10px;
+  border: solid var(--brand);
+  border-width: 0 2px 2px 0;
+  transform: rotate(40deg);
+  margin: 5px 0 0 2px;
+}
+
+.access-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 15px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.access-actions small { color: var(--muted); font-size: .82rem; }
+.cooperation-grid .access-benefits + .access-actions { margin-top: 14px; }
+
+.access-individual, .access-showroom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.access-individual { margin-top: 23px; padding-top: 17px; }
+.access-showroom { padding-block: 22px; }
+.access-individual p, .access-showroom p { margin: 0; }
+.access-individual strong, .access-showroom strong { color: var(--ink); }
+.access-individual .text-link, .access-showroom .text-link { flex-shrink: 0; }
+
+#kcap-directions, #market-access, #market-access-membership, #individual-services {
+  scroll-margin-top: 125px;
+}
+
+@media (max-width: 740px) {
+  .access-intro, .access-grid { grid-template-columns: 1fr; }
+  .access-individual, .access-showroom { align-items: start; flex-direction: column; }
+  .access-actions .action { width: auto; }
+}
