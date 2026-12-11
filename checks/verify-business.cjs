@@ -14,4 +14,4 @@ for(const [language,titles]of Object.entries(cases)){
  assert.equal(mode.value,'membership');
  for(const link of links){link.handler();assert(message.value.endsWith('Synthetic visitor text · 회사 & company'));assert.equal(mode.value,'membership');}
 }
-console.log('All 18 localized service links preserve visitor text and the selected membership mode.');
+console.log('All '+Object.values(cases).flat().length+' localized service links preserve visitor text and the selected membership mode.');

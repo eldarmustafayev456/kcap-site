@@ -68,11 +68,18 @@
    const value=n=>String(form.elements.namedItem(n)?.value||'').trim();
    const checked=n=>Boolean(form.elements.namedItem(n)?.checked);
    if(!checked('privacy_consent'))return;
+   let projectMessage=value('message');
+   if(kind==='project_interest'){
+    // The intended role travels inside the existing message field; the intake contract is unchanged.
+    const role=value('intended_role');
+    if(role)projectMessage=({en:'Role',ru:'Роль',ko:'참여 역할'}[lang]||'Role')+': '+role+'\n\n'+projectMessage;
+    if(projectMessage.length>2000){const el=form.elements.namedItem('message');el.setCustomValidity(errors.length.replace('{max}',String(Math.max(0,2000-(projectMessage.length-value('message').length)))));form.reportValidity();return;}
+   }
    const data={schema_version:'0.1',request_type:kind,language:lang,
     company_name:value(kind==='contact'?'organisation':'company_name'),company_country:value('company_country'),
     contact_name:value(kind==='contact'?'name':'contact_name'),contact_email:value(kind==='contact'?'email':'contact_email'),
     company_website:value('company_website'),website:value('website'),consent:{accepted:true,version:form.dataset.consentVersion}};
-   if(kind==='project_interest')Object.assign(data,{project_id:value('project_id'),project_title:value('project_title'),message:value('message')});
+   if(kind==='project_interest')Object.assign(data,{project_id:value('project_id'),project_title:value('project_title'),message:projectMessage});
    if(kind==='business_landing')Object.assign(data,{service_mode:value('service_mode'),message:value('message')});
    if(kind==='contact')Object.assign(data,{topic:value('topic'),message:value('message')});
    if(kind==='showroom_offer')Object.assign(data,{offer_type:value('offer_type'),category:value('category'),offer_name:value('offer_name'),offer_description:value('offer_description'),offer_url:value('offer_url'),buyer_email:value('buyer_email'),buyer_contact_publication_consent:checked('buyer_contact_publication_consent')});
