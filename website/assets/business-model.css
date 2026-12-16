@@ -86,6 +86,13 @@
   font-size: 1.85rem;
 }
 
+/* Keep the full KRW amount inside a three-column card on tablets. */
+@media (min-width: 761px) and (max-width: 900px) {
+  .cooperation-formats .access-price strong {
+    font-size: min(1.85rem, calc(4vw - 8px));
+  }
+}
+
 .model-buyers {
   border-top: 1px solid var(--line);
 }
