@@ -35,9 +35,9 @@ class Page(HTMLParser):
 
 assert ROOT.is_dir(), "Run python build.py first."
 parsed = {p.resolve(): Page(p.read_text()) for p in ROOT.rglob("*.html")}
-assert len(parsed) == 83, f"Expected 83 HTML pages, got {len(parsed)}"
+assert len(parsed) == 86, f"Expected 86 HTML pages, got {len(parsed)}"
 localized = [p for p in parsed if p.relative_to(ROOT).parts[0] in LANGS]
-assert len(localized) == 81, "Expected 81 localized pages"
+assert len(localized) == 84, "Expected 84 localized pages"
 errors = []
 forms = Counter()
 for path, page in parsed.items():
@@ -58,6 +58,13 @@ for path, page in parsed.items():
         locale = rel.parts[0]
         route = "/" + str(rel).removesuffix("index.html")
         assert page.lang == locale, str(rel)
+        directory = f"/{locale}/members/"
+        assert directory in page.links, f"{rel}: missing directory"
+        if route == directory:
+            assert not page.forms and f"/{locale}/contact/#enquiry" in page.links
+            assert f"/{locale}/showroom/" in page.links
+            for other in LANGS:
+                assert f"/{other}/members/" in page.links
         assert f"/{locale}/terms/" in page.links, f"{rel}: missing Terms link"
         assert page.h1 == 1, f"{rel}: expected one h1"
         assert page.canonicals == [ORIGIN + route], f"{rel}: canonical mismatch"
@@ -94,6 +101,7 @@ robots = (ROOT / "robots.txt").read_text()
 assert "Disallow: /\n" not in robots and ORIGIN + "/sitemap.xml" in robots
 sitemap = ET.parse(ROOT / "sitemap.xml")
 locations = [e.text for e in sitemap.getroot().iter() if e.tag.endswith("}loc")]
-assert len(locations) == 81 and all(u.startswith(ORIGIN + "/") for u in locations)
+assert set(locations) == {parsed[p].canonicals[0] for p in localized}
+assert len(locations) == 84 and all(u.startswith(ORIGIN + "/") for u in locations)
 print(json.dumps({"localized_pages":len(localized),"html_pages":len(parsed),"forms":dict(forms),"broken_links":errors,"canonical_domain":ORIGIN,"transport":"durable aHost intake and fixed project mailbox notifications"}, indent=2))
 
